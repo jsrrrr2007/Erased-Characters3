@@ -939,7 +939,7 @@ function water(parent,child,w,h,local=false){
  clock.animations.push(document.getElementById(id).querySelector('animate'))
  parent.sweep=on=>{
   if(on){
-   if(!clock.visible++)for(const anim of clock.animations)anim.beginElementAt(.62)
+   if(!clock.visible++)for(const anim of clock.animations)anim.beginElementAt?.(.62)
    hold.style.filter='url(#'+id+')'
   }else{
    hold.style.filter='none'
@@ -1627,25 +1627,44 @@ async function paperAsset(src,n){
 }
 
 const viewer=document.createElement('dialog')
+let galleryFallback=false,oldOverflow,returnFocus
+function openArtwork(){
+ returnFocus=document.activeElement
+ if(typeof viewer.showModal==='function'){
+  try{viewer.showModal();return}catch(e){}
+ }
+ galleryFallback=true
+ oldOverflow=document.documentElement.style.overflow
+ document.documentElement.style.overflow='hidden'
+ viewer.setAttribute('open','');viewer.open=true
+ viewer.setAttribute('role','dialog');viewer.setAttribute('aria-modal','true')
+ viewer.style.display='block';exitView.focus({preventScroll:true})
+}
+function hideArtwork(){
+ if(!galleryFallback){viewer.close();return}
+ galleryFallback=false;viewer.open=false;viewer.removeAttribute('open')
+ viewer.style.display='';document.documentElement.style.overflow=oldOverflow
+ if(returnFocus&&returnFocus.focus)returnFocus.focus({preventScroll:true})
+}
 viewer.id='artifact-view';viewer.setAttribute('aria-label','档案图像放大展示')
 viewer.innerHTML='<div class="veil"></div><button aria-label="关闭大图" autofocus>×</button><button aria-label="上一张" class="prev">←</button><button aria-label="下一张" class="next">→</button><section aria-live="polite"></section>'
 document.body.append(viewer)
 const viewStyle=document.createElement('style')
 viewStyle.textContent=`
-#artifact-view{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:0;border:0;background:transparent;overflow:hidden;cursor:zoom-out;touch-action:none}
+#artifact-view:not([open]){display:none}#artifact-view{z-index:2147483646;position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:0;border:0;background:transparent;overflow:hidden;cursor:zoom-out;touch-action:none}
 #artifact-view::backdrop{background:transparent}
 #artifact-view .veil{position:absolute;inset:0;background:rgba(255,255,255,.74);backdrop-filter:blur(17px);-webkit-backdrop-filter:blur(17px)}
 #artifact-view section{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
-#artifact-view canvas{position:static;display:block;width:72vw;height:70dvh;object-fit:contain;object-position:center;animation:plateUp .44s ease-out both}
+#artifact-view canvas{position:static;display:block;width:72vw;height:70vh;height:70dvh;object-fit:contain;object-position:center;animation:plateUp .44s ease-out both}
 #artifact-view button{position:absolute;right:3vw;top:3vh;z-index:2;border:0;background:transparent;font:36px/1 Arial;color:black;cursor:pointer;padding:8px}
 #artifact-view button[hidden]{display:none}
 #artifact-view .prev,#artifact-view .next{top:50%;transform:translateY(-50%);font-size:clamp(26px,4vw,58px);right:4vw}
 #artifact-view .prev{left:4vw;right:auto}
 #artifact-view button:not(:focus-visible){outline:none}
 @keyframes plateUp{from{opacity:0;transform:translateY(14px) scale(.84);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
-#artifact-view.woodTools canvas,#artifact-view.paperMaterial canvas{width:61.2vw;height:59.5dvh}
-#artifact-view.pcGallery canvas{height:54dvh;width:52vw}
-#artifact-view.scriptGallery canvas{height:43dvh;width:50vw}
+#artifact-view.woodTools canvas,#artifact-view.paperMaterial canvas{width:61.2vw;height:59.5vh;height:59.5dvh}
+#artifact-view.pcGallery canvas{height:54vh;height:54dvh;width:52vw}
+#artifact-view.scriptGallery canvas{height:43vh;height:43dvh;width:50vw}
 #artifact-view .prev,#artifact-view .next{font-size:0;width:clamp(36px,6vw,94px);height:60px;padding:0}
 #artifact-view .prev:after,#artifact-view .next:after{content:'';display:block;width:100%;aspect-ratio:1.78;background:black;clip-path:polygon(0 41%,81% 41%,64% 11%,71% 0,100% 50%,71% 100%,64% 89%,81% 59%,0 59%)}
 #artifact-view .prev:after{transform:scaleX(-1)}
@@ -1686,13 +1705,13 @@ async function closeGallery(){
   replay(q)
  }
  await lift.finished
- viewer.close();viewer.lastElementChild.replaceChildren()
+ hideArtwork();viewer.lastElementChild.replaceChildren()
  for(const a of [fade,lift,...controls])a.cancel()
  slides=[];closing=false
 }
 viewer.onclick=e=>e.target===prevView?selectSlide(-1):e.target===nextView?selectSlide(1):closeGallery()
 viewer.oncancel=e=>{e.preventDefault();closeGallery()}
-viewer.onkeydown=e=>{if(slides.length>1&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();selectSlide(e.key==='ArrowLeft'?-1:1)}}
+viewer.onkeydown=e=>{if(galleryFallback&&e.key==="Escape"){e.preventDefault();closeGallery();return}if(slides.length>1&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();selectSlide(e.key==='ArrowLeft'?-1:1)}}
 for(const ev of ['wheel','touchstart','touchmove','touchend','keydown','keyup'])viewer.addEventListener(ev,e=>{e.stopPropagation();if(ev==='wheel'||ev==='touchmove')e.preventDefault()},{passive:false})
 let wood
 async function blockAsset(src,n){
@@ -2208,7 +2227,10 @@ async function pcAsset(src,n){
  const [x,y,w,h,r]=({0:[138,390,1763,1501],1:[146,319,1799,945],4:[59,440,1231,907,112],5:[36,335,1274,1124,144]})[n]
  const c=surface(w,h),g=c.getContext('2d')
  g.translate(-x,-y)
- if(r){g.roundRect(x,y,w,h,r);g.clip()}
+ if(r){g.beginPath()
+ if(typeof g.roundRect==='function')g.roundRect(x,y,w,h,r)
+ else{g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+ g.clip()}
  else g.clip(new Path2D(n?'M151 686 L1544 321 Q1560 317 1570 329 L1937 755 Q1955 794 1924 813 L511 1259 Q471 1273 446 1231 L198 811 Q192 799 171 791 Q146 773 146 709 Q146 692 151 686Z':'M138 441 Q138 390 190 390 H1846 Q1901 390 1901 444 V1582 Q1901 1634 1849 1634 H1203 L1225 1794 Q1229 1829 1300 1874 Q1296 1890 1252 1890 H779 Q739 1888 739 1873 Q806 1831 814 1793 L837 1634 H190 Q138 1634 138 1582Z'))
  g.drawImage(im,0,0);return c
 }
@@ -2440,7 +2462,7 @@ function artifactRow(c,n,slip=false,pap=false,plate=false,typing=false,digitalRo
 
  const show=on=>{
  hintAt(on)
- if(on){entered=performance.now();anim.beginElement();row.firstChild.style.filter='url(#'+anim.parentElement.parentElement.id+')'}
+ if(on){entered=performance.now();anim.beginElement?.();row.firstChild.style.filter='url(#'+anim.parentElement.parentElement.id+')'}
  tiles.forEach((a,j)=>{
  const opacity=getComputedStyle(a).opacity
  a.motion?.cancel()
@@ -2461,7 +2483,7 @@ function artifactRow(c,n,slip=false,pap=false,plate=false,typing=false,digitalRo
   viewer.classList.toggle('paperMaterial',!!pap&&n===0);viewer.classList.toggle('woodTools',!!plate&&n===2);viewer.classList.toggle('pcGallery',digitalRow&&n!==1);viewer.classList.toggle('scriptGallery',n===1);slides=tiles;slide=0
   prevView.hidden=nextView.hidden=slides.length<2
   selectSlide(0)
-  viewer.showModal()
+  openArtwork()
  }
  if(n<2||digitalRow&&n===2)action(row,digitalRow?['电脑材料','电脑文字','删除键'][n]:typing?(n?'打字机字体':'打字机材料'):plate?(n?'雕版文字':'梨木、枣木版'):pap?(n?'纸本文字':'纸、墨'):slip?(n?'简牍文字':'竹片、木牍'):n?'甲骨文':'龟甲、兽骨',row.enlarge)
  row.closePreview=()=>show(false)
@@ -2559,7 +2581,7 @@ if(k===0&&j===1)ct.drawImage(slice(art[i],[1496,655,1574,693]),0,0)
   const oldCut=layer(),facet=layer(),oldFacet=layer()
   let path=[]
   function carve(u,v){
-   const pt=[(u+pad)*2,(v+pad)*2],last=path.at(-1)
+   const pt=[(u+pad)*2,(v+pad)*2],last=path[path.length-1]
    if(last&&Math.hypot(last[0]-pt[0],last[1]-pt[1])<2)return
    if(!last){oldCut.clearRect(0,0,W*2,H*2);oldCut.drawImage(hand.canvas,0,0)}
    if(!last){prior.clearRect(0,0,2048,1152);prior.drawImage(wide.canvas,0,0)}
@@ -2567,7 +2589,7 @@ if(k===0&&j===1)ct.drawImage(slice(art[i],[1496,655,1574,693]),0,0)
    if(path.length<2)return
    const len=[0],r=[20,16,22,16][j]
    for(let i=1;i<path.length;i++)len.push(len[i-1]+Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]))
-   const L=len.at(-1),edge=Math.min(L*.36,r*2.2),sides=[[],[]]
+   const L=len[len.length-1],edge=Math.min(L*.36,r*2.2),sides=[[],[]]
    for(let i=1;i<path.length;i++){
     const [x,y]=path[i-1],dx=path[i][0]-x,dy=path[i][1]-y,d=len[i]-len[i-1]
     for(const s of [len[i-1],edge,L-edge,len[i]]){
